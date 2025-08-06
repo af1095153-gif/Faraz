@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube SEO Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 1.5rem; /* More rounded corners */
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            padding: 2rem;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.75rem; /* Rounded input fields */
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus, textarea:focus {
+            border-color: #3b82f6; /* Blue focus ring */
+        }
+        button {
+            background-image: linear-gradient(to right, #6366f1, #3b82f6); /* Gradient background */
+            color: white;
+            padding: 0.85rem 1.5rem;
+            border-radius: 0.75rem; /* Rounded buttons */
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+            border: none;
+            outline: none;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(59, 130, 246, 0.4);
+        }
+        .result-section {
+            background-color: #f9fafb;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            border: 1px solid #e5e7eb;
+            text-align: left;
+            position: relative;
+        }
+        .copy-button {
+            background-color: #10b981; /* Green for copy */
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 2px 5px rgba(16, 185, 129, 0.3);
+        }
+        .copy-button:hover {
+            background-color: #059669;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 8px rgba(16, 185, 129, 0.4);
+        }
+        .message-box {
+            background-color: #d1fae5;
+            color: #065f46;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-top: 1rem;
+            display: none; /* Hidden by default */
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+            display: none; /* Hidden by default */
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 640px) {
+            .container {
+                padding: 1.5rem;
+                border-radius: 1rem;
+            }
+            .copy-button {
+                position: static; /* Stack on smaller screens */
+                margin-top: 1rem;
+                width: auto;
+                float: right; /* Align right */
+            }
+            .result-section {
+                padding-bottom: 4rem; /* Give space for stacked copy button */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-3xl font-bold text-gray-800">YouTube SEO Assistant</h1>
+        <p class="text-gray-600">Enter your video topic to generate relevant tags and hashtags.</p>
+
+        <div class="input-section">
+            <input type="text" id="videoTopic" placeholder="e.g., How to make a chocolate cake, Gaming setup tour" class="mb-4">
+            <button id="generateBtn">Generate Tags & Hashtags</button>
+            <div id="loadingSpinner" class="loading-spinner mt-4"></div>
+        </div>
+
+        <div id="tagsResult" class="result-section hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-2">Suggested Tags</h2>
+            <textarea id="generatedTags" rows="4" readonly class="resize-none"></textarea>
+            <button class="copy-button" onclick="copyToClipboard('generatedTags', 'tagsMessage')">Copy Tags</button>
+            <div id="tagsMessage" class="message-box"></div>
+        </div>
+
+        <div id="hashtagsResult" class="result-section hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-2">Suggested Hashtags</h2>
+            <textarea id="generatedHashtags" rows="3" readonly class="resize-none"></textarea>
+            <button class="copy-button" onclick="copyToClipboard('generatedHashtags', 'hashtagsMessage')">Copy Hashtags</button>
+            <div id="hashtagsMessage" class="message-box"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        const videoTopicInput = document.getElementById('videoTopic');
+        const generateBtn = document.getElementById('generateBtn');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const tagsResultDiv = document.getElementById('tagsResult');
+        const hashtagsResultDiv = document.getElementById('hashtagsResult');
+        const generatedTagsTextarea = document.getElementById('generatedTags');
+        const generatedHashtagsTextarea = document.getElementById('generatedHashtags');
+
+        // Function to show a temporary message
+        function showMessage(elementId, message, type = 'success') {
+            const messageBox = document.getElementById(elementId);
+            messageBox.textContent = message;
+            messageBox.style.display = 'block';
+            if (type === 'success') {
+                messageBox.style.backgroundColor = '#d1fae5';
+                messageBox.style.color = '#065f46';
+            } else {
+                messageBox.style.backgroundColor = '#fee2e2';
+                messageBox.style.color = '#991b1b';
+            }
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 3000);
+        }
+
+        // Function to copy text to clipboard
+        window.copyToClipboard = function(textareaId, messageBoxId) {
+            const textarea = document.getElementById(textareaId);
+            textarea.select();
+            textarea.setSelectionRange(0, 99999); // For mobile devices
+
+            try {
+                document.execCommand('copy');
+                showMessage(messageBoxId, 'Copied to clipboard!');
+            } catch (err) {
+                showMessage(messageBoxId, 'Failed to copy. Please copy manually.', 'error');
+                console.error('Failed to copy text: ', err);
+            }
+        };
+
+        // Function to generate tags and hashtags using the LLM
+        async function generateContent(prompt) {
+            let chatHistory = [];
+            chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+
+            const payload = {
+                contents: chatHistory,
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "tags": {
+                                "type": "ARRAY",
+                                "items": { "type": "STRING" }
+                            },
+                            "hashtags": {
+                                "type": "ARRAY",
+                                "items": { "type": "STRING" }
+                            }
+                        },
+                        "propertyOrdering": ["tags", "hashtags"]
+                    }
+                }
+            };
+
+            const apiKey = ""; // Canvas will provide this at runtime
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            let retries = 0;
+            const maxRetries = 5;
+            const baseDelay = 1000; // 1 second
+
+            while (retries < maxRetries) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 429) { // Too Many Requests
+                            const delay = baseDelay * Math.pow(2, retries);
+                            console.warn(`Rate limit hit. Retrying in ${delay / 1000}s...`);
+                            await new Promise(res => setTimeout(res, delay));
+                            retries++;
+                            continue;
+                        } else {
+                            throw new Error(`API error: ${response.status} ${response.statusText}`);
+                        }
+                    }
+
+                    const result = await response.json();
+
+                    if (result.candidates && result.candidates.length > 0 &&
+                        result.candidates[0].content && result.candidates[0].content.parts &&
+                        result.candidates[0].content.parts.length > 0) {
+                        const jsonString = result.candidates[0].content.parts[0].text;
+                        return JSON.parse(jsonString);
+                    } else {
+                        throw new Error('Unexpected API response structure or missing content.');
+                    }
+                } catch (error) {
+                    console.error('Error calling Gemini API:', error);
+                    if (retries < maxRetries - 1) {
+                        const delay = baseDelay * Math.pow(2, retries);
+                        console.warn(`Error occurred. Retrying in ${delay / 1000}s...`);
+                        await new Promise(res => setTimeout(res, delay));
+                        retries++;
+                    } else {
+                        throw error; // Re-throw if max retries reached
+                    }
+                }
+            }
+            throw new Error('Max retries reached. Failed to generate content.');
+        }
+
+        generateBtn.addEventListener('click', async () => {
+            const topic = videoTopicInput.value.trim();
+            if (!topic) {
+                showMessage('tagsMessage', 'Please enter a video topic.', 'error'); // Using tagsMessage for general errors
+                showMessage('hashtagsMessage', '', 'error'); // Clear other message if any
+                return;
+            }
+
+            loadingSpinner.style.display = 'block';
+            generateBtn.disabled = true;
+            tagsResultDiv.classList.add('hidden');
+            hashtagsResultDiv.classList.add('hidden');
+            generatedTagsTextarea.value = '';
+            generatedHashtagsTextarea.value = '';
+
+            const prompt = `Generate a list of highly relevant YouTube tags (comma-separated, max 500 characters total) and a list of highly relevant YouTube hashtags (max 15 hashtags, each starting with #) for a video about "${topic}". The output should be a JSON object with two keys: "tags" (an array of strings) and "hashtags" (an array of strings).`;
+
+            try {
+                const response = await generateContent(prompt);
+                const tags = response.tags || [];
+                const hashtags = response.hashtags || [];
+
+                generatedTagsTextarea.value = tags.join(', ');
+                generatedHashtagsTextarea.value = hashtags.join(' ');
+
+                tagsResultDiv.classList.remove('hidden');
+                hashtagsResultDiv.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('Error generating content:', error);
+                showMessage('tagsMessage', 'Failed to generate. Please try again.', 'error');
+            } finally {
+                loadingSpinner.style.display = 'none';
+                generateBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
